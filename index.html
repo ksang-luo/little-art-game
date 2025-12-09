@@ -209,25 +209,22 @@
     let collectedArt = [];
 
     // --- 极速加载逻辑 ---
-    // 使用 DOMContentLoaded 替代 onload，不必等图片下完就开始运行
     document.addEventListener("DOMContentLoaded", async function() {
         try {
-            // 开始读取数据
             const response = await fetch('art_data.json');
             if (!response.ok) throw new Error("File not found");
             
             artDatabase = await response.json();
-            
             // 简单打乱
             artDatabase.sort(() => 0.5 - Math.random());
             
-            // 数据准备好后，移除Loading动画
+            // 移除Loading动画
             const loader = document.getElementById('appLoading');
             loader.style.opacity = '0';
             setTimeout(() => {
                 loader.style.display = 'none';
                 document.getElementById('mainMenu').classList.add('active');
-                renderGallery(); // 渲染画廊
+                renderGallery(); 
             }, 500);
 
         } catch (e) {
@@ -237,6 +234,13 @@
         }
     });
 
+    // 🚀 图片预加载核心函数
+    function preloadImage(url) {
+        if (!url) return;
+        const img = new Image();
+        img.src = url;
+    }
+
     function showMenu() {
         document.querySelectorAll('.game-screen').forEach(e => e.classList.remove('active'));
         document.getElementById('mainMenu').classList.add('active');
@@ -244,7 +248,7 @@
         renderGallery();
     }
 
-    // --- 模态框功能 (Lightbox) ---
+    // --- 模态框功能 ---
     function openModal(imgUrl, caption) {
         const modal = document.getElementById('imageModal');
         const modalImg = document.getElementById('modalImg');
@@ -274,6 +278,10 @@
         document.getElementById('game1Result').style.display = 'none';
         document.getElementById('battleArena').style.display = 'flex';
         switchScreen('game1');
+        
+        // 🚀 预加载第一张挑战者
+        if (g1_queue.length > 0) preloadImage(g1_queue[0].url);
+
         renderBattle();
     }
 
@@ -286,9 +294,12 @@
         }
 
         const challenger = g1_queue[0];
+        
+        // 🚀 预加载下一张
+        if (g1_queue.length > 1) preloadImage(g1_queue[1].url);
+
         const arena = document.getElementById('battleArena');
         
-        // 这里的图片不需要 lazy loading，因为是核心交互，必须马上看到
         arena.innerHTML = `
             <div class="art-card" onclick="vote(true)">
                 <div class="img-wrapper"><img src="${g1_winner.url}" alt="winner"></div>
@@ -306,8 +317,7 @@
 
     function vote(keepWinner) {
         if (!keepWinner) g1_winner = g1_queue.shift();
-        else g1_queue.shift(); // 移除当前挑战者
-        
+        else g1_queue.shift(); 
         g1_count++;
         renderBattle();
     }
@@ -317,7 +327,6 @@
         const res = document.getElementById('game1Result');
         res.style.display = 'block';
         
-        // 保存到收藏夹 (去重)
         if(!collectedArt.some(a => a.id === g1_winner.id)) {
             collectedArt.push(g1_winner);
         }
@@ -361,6 +370,9 @@
         g2_answer = oddOne;
         const levelData = [...mainArts, oddOne].sort(() => 0.5 - Math.random());
         
+        // 🚀 预加载当前关卡所有图片
+        levelData.forEach(art => preloadImage(art.url));
+        
         const grid = document.getElementById('detectiveGrid');
         grid.innerHTML = levelData.map(art => `
             <div class="detective-card" onclick="checkDetective(this, ${art.id})">
@@ -385,7 +397,6 @@
         }
     }
 
-    // --- 通用功能 ---
     function switchScreen(id) {
         document.querySelectorAll('.game-screen').forEach(e => e.classList.remove('active'));
         document.getElementById(id).classList.add('active');
@@ -396,7 +407,6 @@
         const box = document.getElementById('mainGallery');
         if (collectedArt.length === 0) return;
         
-        // 关键优化：给画廊图片添加 loading="lazy"，不显示就不下载
         box.innerHTML = collectedArt.map(art => `
             <div class="gallery-item" onclick="openModal('${art.url}', '${art.title} - ${art.artist}')">
                 <img src="${art.url}" loading="lazy" alt="${art.title}">
