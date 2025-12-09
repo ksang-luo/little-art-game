@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>小小艺术启蒙乐园 (CDN加速版)</title>
+    <title>小小艺术启蒙乐园 (极速版)</title>
+    <!-- 预加载数据文件，提升读取速度 -->
+    <link rel="preload" href="art_data.json" as="fetch" crossorigin="anonymous">
+    
     <style>
         :root {
             --primary-color: #FF9A9E;
@@ -46,6 +49,7 @@
             padding-bottom: 50px;
         }
 
+        /* 加载中提示 - 优化样式 */
         #appLoading {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%;
             background: rgba(255,255,255,1); z-index: 999;
@@ -60,6 +64,7 @@
         }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 
+        /* 菜单卡片 */
         .menu-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -76,10 +81,12 @@
         .menu-icon { font-size: 3.5rem; display: block; margin-bottom: 10px; }
         .tag { font-size: 0.8rem; color: #fff; background: var(--accent-color); padding: 2px 8px; border-radius: 10px; vertical-align: middle; margin-left: 5px; }
 
+        /* 游戏屏幕 */
         .game-screen { display: none; width: 100%; animation: fadeIn 0.4s ease-out; }
         .game-screen.active { display: block; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
+        /* 图片容器优化 */
         .img-wrapper {
             width: 100%; height: 300px; background: #eee;
             border-radius: 12px; overflow: hidden; display: flex;
@@ -87,6 +94,7 @@
         }
         .img-wrapper img { width: 100%; height: 100%; object-fit: contain; background: #eee; }
 
+        /* 按钮 */
         .btn {
             background-color: var(--accent-color); color: white; border: none;
             padding: 12px 30px; border-radius: 50px; cursor: pointer;
@@ -95,11 +103,13 @@
         .btn:hover { background-color: #8e74c9; transform: scale(1.05); }
         .btn-home { position: absolute; top: 20px; left: 20px; background: rgba(255,255,255,0.3); }
 
+        /* 鉴赏家游戏 */
         .battle-arena { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
         .art-card { background: white; padding: 10px; border-radius: 15px; width: 100%; max-width: 350px; cursor: pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
         .art-card:hover { transform: scale(1.02); ring: 3px solid var(--primary-color); }
         .vs-badge { background: #FFC75F; color: white; width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; margin: auto; }
 
+        /* 侦探游戏 */
         .detective-grid { display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
         .detective-card { width: 160px; height: 160px; border-radius: 10px; cursor: pointer; border: 4px solid white; box-shadow: 0 4px 8px rgba(0,0,0,0.1); overflow: hidden; transition: 0.3s; position: relative; background: #eee; }
         .detective-card img { width: 100%; height: 100%; object-fit: cover; transition: opacity 0.3s; }
@@ -107,12 +117,14 @@
         .detective-card.wrong { border-color: #ff6b6b; filter: grayscale(1); opacity: 0.6; }
         .detective-card.correct { border-color: #2ecc71; transform: scale(1.1); z-index: 10; }
 
+        /* 画廊 */
         .gallery-container { display: flex; gap: 10px; overflow-x: auto; padding: 15px 10px; margin-top: 20px; background: rgba(255,255,255,0.6); border-radius: 10px; }
         .gallery-item { min-width: 100px; height: 100px; border-radius: 8px; overflow: hidden; cursor: pointer; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.1); transition: transform 0.2s; position: relative; }
         .gallery-item:hover { transform: scale(1.1); }
         .gallery-item img { width: 100%; height: 100%; object-fit: cover; }
         .gallery-tip { font-size: 0.8rem; color: #888; margin-top: 5px; }
 
+        /* --- 图片放大模态框 (Lightbox) --- */
         .modal {
             display: none; position: fixed; z-index: 2000;
             left: 0; top: 0; width: 100%; height: 100%;
@@ -135,9 +147,10 @@
 
 <div id="appLoading">
     <div class="spinner"></div>
-    <p>正在加速读取资源(CDN)...</p>
+    <p>正在开启艺术之门...</p>
 </div>
 
+<!-- 图片放大显示容器 -->
 <div id="imageModal" class="modal" onclick="closeModal()">
     <span class="modal-close">&times;</span>
     <img id="modalImg" src="">
@@ -145,6 +158,7 @@
 </div>
 
 <div class="container">
+    <!-- 主菜单 -->
     <div id="mainMenu" class="game-screen">
         <h2>今天想玩什么呢？</h2>
         <div class="menu-grid">
@@ -159,6 +173,8 @@
                 <p>无限关卡：找出那个“捣蛋鬼”！</p>
             </div>
         </div>
+        
+        <!-- 画廊入口 -->
         <div style="margin-top: 40px; text-align: left;">
             <h3>🖼️ 我的收藏画廊</h3>
             <p class="gallery-tip">（点击图片可以放大查看哦）</p>
@@ -168,6 +184,7 @@
         </div>
     </div>
 
+    <!-- 游戏1：鉴赏家 -->
     <div id="game1" class="game-screen">
         <h2>第 <span id="g1_round">1</span>/10 轮</h2>
         <div class="battle-arena" id="battleArena"></div>
@@ -178,6 +195,7 @@
         </div>
     </div>
 
+    <!-- 游戏2：侦探 -->
     <div id="game2" class="game-screen">
         <h2>找出风格不一样的那张画！</h2>
         <div class="detective-grid" id="detectiveGrid"></div>
@@ -190,30 +208,17 @@
     let artDatabase = [];
     let collectedArt = [];
 
-    // 🔥 CDN 配置 (核心优化点)
-    // 这是免费的全球加速节点，会自动去你的 GitHub 仓库取图，但速度快很多
-    const CDN_BASE = "https://cdn.jsdelivr.net/gh/ksang-luo/little-art-game@main/";
-
+    // --- 极速加载逻辑 ---
     document.addEventListener("DOMContentLoaded", async function() {
         try {
-            // 读取数据
             const response = await fetch('art_data.json');
             if (!response.ok) throw new Error("File not found");
             
-            let rawData = await response.json();
-            
-            // 🔥 关键步骤：把本地路径替换成 CDN 路径
-            artDatabase = rawData.map(item => {
-                // 如果是本地路径(assets开头)，加上CDN前缀
-                // 如果本来就是http开头的网络图，就不动
-                if (item.url && !item.url.startsWith('http')) {
-                    item.url = CDN_BASE + item.url;
-                }
-                return item;
-            });
-
+            artDatabase = await response.json();
+            // 简单打乱
             artDatabase.sort(() => 0.5 - Math.random());
             
+            // 移除Loading动画
             const loader = document.getElementById('appLoading');
             loader.style.opacity = '0';
             setTimeout(() => {
@@ -224,11 +229,12 @@
 
         } catch (e) {
             document.getElementById('appLoading').innerHTML = 
-                "<h3 style='color:red'>加载失败</h3><p>请确保art_data.json已上传。</p>";
+                "<h3 style='color:red'>加载失败</h3><p>请确保已运行Python脚本且art_data.json存在。</p>";
             console.error(e);
         }
     });
 
+    // 🚀 图片预加载核心函数
     function preloadImage(url) {
         if (!url) return;
         const img = new Image();
@@ -242,10 +248,12 @@
         renderGallery();
     }
 
+    // --- 模态框功能 ---
     function openModal(imgUrl, caption) {
         const modal = document.getElementById('imageModal');
         const modalImg = document.getElementById('modalImg');
         const modalCaption = document.getElementById('modalCaption');
+        
         modal.style.display = "flex";
         modalImg.src = imgUrl;
         modalCaption.innerText = caption;
@@ -255,13 +263,14 @@
         document.getElementById('imageModal').style.display = "none";
     }
 
-    // ================= 游戏1：鉴赏家 =================
+    // ================= 游戏1：鉴赏家 (10轮) =================
     let g1_queue = [];
     let g1_winner = null;
     let g1_count = 1;
     const TOTAL_ROUNDS = 10;
 
     function startGame1() {
+        // 取出 (轮数+1) 张图
         g1_queue = [...artDatabase].sort(() => 0.5 - Math.random()).slice(0, TOTAL_ROUNDS + 1);
         g1_winner = g1_queue.shift();
         g1_count = 1;
@@ -270,20 +279,27 @@
         document.getElementById('battleArena').style.display = 'flex';
         switchScreen('game1');
         
+        // 🚀 预加载第一张挑战者
         if (g1_queue.length > 0) preloadImage(g1_queue[0].url);
+
         renderBattle();
     }
 
     function renderBattle() {
         document.getElementById('g1_round').innerText = g1_count;
+        
         if (g1_queue.length === 0) {
             endGame1();
             return;
         }
+
         const challenger = g1_queue[0];
+        
+        // 🚀 预加载下一张
         if (g1_queue.length > 1) preloadImage(g1_queue[1].url);
 
         const arena = document.getElementById('battleArena');
+        
         arena.innerHTML = `
             <div class="art-card" onclick="vote(true)">
                 <div class="img-wrapper"><img src="${g1_winner.url}" alt="winner"></div>
@@ -310,9 +326,11 @@
         document.getElementById('battleArena').style.display = 'none';
         const res = document.getElementById('game1Result');
         res.style.display = 'block';
+        
         if(!collectedArt.some(a => a.id === g1_winner.id)) {
             collectedArt.push(g1_winner);
         }
+
         document.getElementById('g1_winner_display').innerHTML = `
             <div style="max-width:300px; margin:0 auto; cursor:pointer;" 
                  onclick="openModal('${g1_winner.url}', '${g1_winner.title} - ${g1_winner.artist}')">
@@ -344,6 +362,7 @@
 
         const validArtists = Object.keys(groups).filter(name => groups[name].length >= 3);
         const mainArtist = validArtists[Math.floor(Math.random() * validArtists.length)];
+        
         const mainArts = groups[mainArtist].sort(() => 0.5 - Math.random()).slice(0, 3);
         const others = artDatabase.filter(a => a.artist !== mainArtist);
         const oddOne = others[Math.floor(Math.random() * others.length)];
@@ -351,6 +370,7 @@
         g2_answer = oddOne;
         const levelData = [...mainArts, oddOne].sort(() => 0.5 - Math.random());
         
+        // 🚀 预加载当前关卡所有图片
         levelData.forEach(art => preloadImage(art.url));
         
         const grid = document.getElementById('detectiveGrid');
@@ -386,6 +406,7 @@
     function renderGallery() {
         const box = document.getElementById('mainGallery');
         if (collectedArt.length === 0) return;
+        
         box.innerHTML = collectedArt.map(art => `
             <div class="gallery-item" onclick="openModal('${art.url}', '${art.title} - ${art.artist}')">
                 <img src="${art.url}" loading="lazy" alt="${art.title}">
