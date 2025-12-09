@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小小艺术启蒙乐园 (极速版)</title>
+    <!-- 预加载数据文件，提升读取速度 -->
+    <link rel="preload" href="art_data.json" as="fetch" crossorigin="anonymous">
+    
+    <style>
+        :root {
+            --primary-color: #FF9A9E;
+            --secondary-color: #FECFEF;
+            --accent-color: #a18cd1;
+            --text-color: #444;
+            --bg-color: #fdfbf7;
+        }
+
+        body {
+            font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        header {
+            background: linear-gradient(120deg, var(--primary-color) 0%, #fad0c4 100%);
+            width: 100%;
+            padding: 20px 0;
+            text-align: center;
+            color: white;
+            box-shadow: 0 4px 10px rgba(255, 154, 158, 0.3);
+            position: relative;
+            z-index: 10;
+        }
+
+        h1 { margin: 0; font-size: 1.8rem; letter-spacing: 1px; }
+
+        .container {
+            width: 90%;
+            max-width: 900px;
+            margin: 20px auto;
+            text-align: center;
+            padding-bottom: 50px;
+        }
+
+        /* 加载中提示 - 优化样式 */
+        #appLoading {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,1); z-index: 999;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            transition: opacity 0.5s;
+        }
+        .spinner {
+            width: 40px; height: 40px; border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--primary-color); border-radius: 50%;
+            animation: spin 1s linear infinite; margin-bottom: 20px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* 菜单卡片 */
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 25px;
+            margin-top: 40px;
+        }
+
+        .menu-card {
+            background: #fff; border-radius: 20px; padding: 30px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.05); cursor: pointer;
+            transition: all 0.3s; border: 3px solid white;
+        }
+        .menu-card:hover { transform: translateY(-5px); border-color: var(--secondary-color); }
+        .menu-icon { font-size: 3.5rem; display: block; margin-bottom: 10px; }
+        .tag { font-size: 0.8rem; color: #fff; background: var(--accent-color); padding: 2px 8px; border-radius: 10px; vertical-align: middle; margin-left: 5px; }
+
+        /* 游戏屏幕 */
+        .game-screen { display: none; width: 100%; animation: fadeIn 0.4s ease-out; }
+        .game-screen.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 图片容器优化 */
+        .img-wrapper {
+            width: 100%; height: 300px; background: #eee;
+            border-radius: 12px; overflow: hidden; display: flex;
+            align-items: center; justify-content: center;
+        }
+        .img-wrapper img { width: 100%; height: 100%; object-fit: contain; background: #eee; }
+
+        /* 按钮 */
+        .btn {
+            background-color: var(--accent-color); color: white; border: none;
+            padding: 12px 30px; border-radius: 50px; cursor: pointer;
+            font-size: 1rem; margin: 10px; transition: 0.2s;
+        }
+        .btn:hover { background-color: #8e74c9; transform: scale(1.05); }
+        .btn-home { position: absolute; top: 20px; left: 20px; background: rgba(255,255,255,0.3); }
+
+        /* 鉴赏家游戏 */
+        .battle-arena { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+        .art-card { background: white; padding: 10px; border-radius: 15px; width: 100%; max-width: 350px; cursor: pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .art-card:hover { transform: scale(1.02); ring: 3px solid var(--primary-color); }
+        .vs-badge { background: #FFC75F; color: white; width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; margin: auto; }
+
+        /* 侦探游戏 */
+        .detective-grid { display: flex; gap: 15px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+        .detective-card { width: 160px; height: 160px; border-radius: 10px; cursor: pointer; border: 4px solid white; box-shadow: 0 4px 8px rgba(0,0,0,0.1); overflow: hidden; transition: 0.3s; position: relative; background: #eee; }
+        .detective-card img { width: 100%; height: 100%; object-fit: cover; transition: opacity 0.3s; }
+        .detective-card:hover { transform: scale(1.05); }
+        .detective-card.wrong { border-color: #ff6b6b; filter: grayscale(1); opacity: 0.6; }
+        .detective-card.correct { border-color: #2ecc71; transform: scale(1.1); z-index: 10; }
+
+        /* 画廊 */
+        .gallery-container { display: flex; gap: 10px; overflow-x: auto; padding: 15px 10px; margin-top: 20px; background: rgba(255,255,255,0.6); border-radius: 10px; }
+        .gallery-item { min-width: 100px; height: 100px; border-radius: 8px; overflow: hidden; cursor: pointer; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.1); transition: transform 0.2s; position: relative; }
+        .gallery-item:hover { transform: scale(1.1); }
+        .gallery-item img { width: 100%; height: 100%; object-fit: cover; }
+        .gallery-tip { font-size: 0.8rem; color: #888; margin-top: 5px; }
+
+        /* --- 图片放大模态框 (Lightbox) --- */
+        .modal {
+            display: none; position: fixed; z-index: 2000;
+            left: 0; top: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.9);
+            justify-content: center; align-items: center;
+            flex-direction: column;
+            animation: fadeIn 0.3s;
+        }
+        .modal img { max-width: 90%; max-height: 80vh; border-radius: 5px; box-shadow: 0 0 20px rgba(255,255,255,0.1); }
+        .modal-caption { color: #fff; margin-top: 20px; font-size: 1.2rem; text-align: center; }
+        .modal-close { position: absolute; top: 20px; right: 30px; color: #fff; font-size: 40px; font-weight: bold; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🎨 小小艺术启蒙乐园</h1>
+    <button class="btn btn-home" id="homeBtn" onclick="showMenu()" style="display:none;">🏠 主页</button>
+</header>
+
+<div id="appLoading">
+    <div class="spinner"></div>
+    <p>正在开启艺术之门...</p>
+</div>
+
+<!-- 图片放大显示容器 -->
+<div id="imageModal" class="modal" onclick="closeModal()">
+    <span class="modal-close">&times;</span>
+    <img id="modalImg" src="">
+    <div id="modalCaption" class="modal-caption"></div>
+</div>
+
+<div class="container">
+    <!-- 主菜单 -->
+    <div id="mainMenu" class="game-screen">
+        <h2>今天想玩什么呢？</h2>
+        <div class="menu-grid">
+            <div class="menu-card" onclick="startGame1()">
+                <span class="menu-icon">🧐</span>
+                <h3>小小鉴赏家 <span class="tag">共10轮</span></h3>
+                <p>从100幅名画中选出你的最爱！</p>
+            </div>
+            <div class="menu-card" onclick="startGame2()">
+                <span class="menu-icon">🕵️</span>
+                <h3>小小侦探</h3>
+                <p>无限关卡：找出那个“捣蛋鬼”！</p>
+            </div>
+        </div>
+        
+        <!-- 画廊入口 -->
+        <div style="margin-top: 40px; text-align: left;">
+            <h3>🖼️ 我的收藏画廊</h3>
+            <p class="gallery-tip">（点击图片可以放大查看哦）</p>
+            <div class="gallery-container" id="mainGallery">
+                <span style="color:#999; padding: 20px;">暂无收藏，快去玩游戏吧！</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 游戏1：鉴赏家 -->
+    <div id="game1" class="game-screen">
+        <h2>第 <span id="g1_round">1</span>/10 轮</h2>
+        <div class="battle-arena" id="battleArena"></div>
+        <div id="game1Result" style="display:none; margin-top:30px;">
+            <h3>🏆 本轮冠军</h3>
+            <div id="g1_winner_display"></div>
+            <button class="btn" onclick="startGame1()">再来一局</button>
+        </div>
+    </div>
+
+    <!-- 游戏2：侦探 -->
+    <div id="game2" class="game-screen">
+        <h2>找出风格不一样的那张画！</h2>
+        <div class="detective-grid" id="detectiveGrid"></div>
+        <p id="feedback" style="height:30px; font-weight:bold; margin-top:20px;"></p>
+        <button id="retryBtn2" class="btn" onclick="nextLevel2()" style="display:none;">下一关</button>
+    </div>
+</div>
+
+<script>
+    let artDatabase = [];
+    let collectedArt = [];
+
+    // --- 极速加载逻辑 ---
+    // 使用 DOMContentLoaded 替代 onload，不必等图片下完就开始运行
+    document.addEventListener("DOMContentLoaded", async function() {
+        try {
+            // 开始读取数据
+            const response = await fetch('art_data.json');
+            if (!response.ok) throw new Error("File not found");
+            
+            artDatabase = await response.json();
+            
+            // 简单打乱
+            artDatabase.sort(() => 0.5 - Math.random());
+            
+            // 数据准备好后，移除Loading动画
+            const loader = document.getElementById('appLoading');
+            loader.style.opacity = '0';
+            setTimeout(() => {
+                loader.style.display = 'none';
+                document.getElementById('mainMenu').classList.add('active');
+                renderGallery(); // 渲染画廊
+            }, 500);
+
+        } catch (e) {
+            document.getElementById('appLoading').innerHTML = 
+                "<h3 style='color:red'>加载失败</h3><p>请确保已运行Python脚本且art_data.json存在。</p>";
+            console.error(e);
+        }
+    });
+
+    function showMenu() {
+        document.querySelectorAll('.game-screen').forEach(e => e.classList.remove('active'));
+        document.getElementById('mainMenu').classList.add('active');
+        document.getElementById('homeBtn').style.display = 'none';
+        renderGallery();
+    }
+
+    // --- 模态框功能 (Lightbox) ---
+    function openModal(imgUrl, caption) {
+        const modal = document.getElementById('imageModal');
+        const modalImg = document.getElementById('modalImg');
+        const modalCaption = document.getElementById('modalCaption');
+        
+        modal.style.display = "flex";
+        modalImg.src = imgUrl;
+        modalCaption.innerText = caption;
+    }
+
+    function closeModal() {
+        document.getElementById('imageModal').style.display = "none";
+    }
+
+    // ================= 游戏1：鉴赏家 (10轮) =================
+    let g1_queue = [];
+    let g1_winner = null;
+    let g1_count = 1;
+    const TOTAL_ROUNDS = 10;
+
+    function startGame1() {
+        // 取出 (轮数+1) 张图
+        g1_queue = [...artDatabase].sort(() => 0.5 - Math.random()).slice(0, TOTAL_ROUNDS + 1);
+        g1_winner = g1_queue.shift();
+        g1_count = 1;
+        
+        document.getElementById('game1Result').style.display = 'none';
+        document.getElementById('battleArena').style.display = 'flex';
+        switchScreen('game1');
+        renderBattle();
+    }
+
+    function renderBattle() {
+        document.getElementById('g1_round').innerText = g1_count;
+        
+        if (g1_queue.length === 0) {
+            endGame1();
+            return;
+        }
+
+        const challenger = g1_queue[0];
+        const arena = document.getElementById('battleArena');
+        
+        // 这里的图片不需要 lazy loading，因为是核心交互，必须马上看到
+        arena.innerHTML = `
+            <div class="art-card" onclick="vote(true)">
+                <div class="img-wrapper"><img src="${g1_winner.url}" alt="winner"></div>
+                <h3>${g1_winner.title}</h3>
+                <p style="color:#888; font-size:0.9rem;">${g1_winner.artist}</p>
+            </div>
+            <div class="vs-badge">VS</div>
+            <div class="art-card" onclick="vote(false)">
+                <div class="img-wrapper"><img src="${challenger.url}" alt="challenger"></div>
+                <h3>${challenger.title}</h3>
+                <p style="color:#888; font-size:0.9rem;">${challenger.artist}</p>
+            </div>
+        `;
+    }
+
+    function vote(keepWinner) {
+        if (!keepWinner) g1_winner = g1_queue.shift();
+        else g1_queue.shift(); // 移除当前挑战者
+        
+        g1_count++;
+        renderBattle();
+    }
+
+    function endGame1() {
+        document.getElementById('battleArena').style.display = 'none';
+        const res = document.getElementById('game1Result');
+        res.style.display = 'block';
+        
+        // 保存到收藏夹 (去重)
+        if(!collectedArt.some(a => a.id === g1_winner.id)) {
+            collectedArt.push(g1_winner);
+        }
+
+        document.getElementById('g1_winner_display').innerHTML = `
+            <div style="max-width:300px; margin:0 auto; cursor:pointer;" 
+                 onclick="openModal('${g1_winner.url}', '${g1_winner.title} - ${g1_winner.artist}')">
+                <img src="${g1_winner.url}" style="width:100%; border-radius:10px;">
+                <h3>${g1_winner.title}</h3>
+                <p style="color:#666">${g1_winner.desc}</p>
+                <p style="color:#aaa; font-size:0.8rem;">(点击图片可放大)</p>
+            </div>
+        `;
+    }
+
+    // ================= 游戏2：侦探 =================
+    let g2_answer = null;
+
+    function startGame2() {
+        switchScreen('game2');
+        nextLevel2();
+    }
+
+    function nextLevel2() {
+        document.getElementById('feedback').innerText = "";
+        document.getElementById('retryBtn2').style.display = 'none';
+        
+        const groups = {};
+        artDatabase.forEach(art => {
+            if(!groups[art.artist]) groups[art.artist] = [];
+            groups[art.artist].push(art);
+        });
+
+        const validArtists = Object.keys(groups).filter(name => groups[name].length >= 3);
+        const mainArtist = validArtists[Math.floor(Math.random() * validArtists.length)];
+        
+        const mainArts = groups[mainArtist].sort(() => 0.5 - Math.random()).slice(0, 3);
+        const others = artDatabase.filter(a => a.artist !== mainArtist);
+        const oddOne = others[Math.floor(Math.random() * others.length)];
+        
+        g2_answer = oddOne;
+        const levelData = [...mainArts, oddOne].sort(() => 0.5 - Math.random());
+        
+        const grid = document.getElementById('detectiveGrid');
+        grid.innerHTML = levelData.map(art => `
+            <div class="detective-card" onclick="checkDetective(this, ${art.id})">
+                <img src="${art.url}" loading="lazy" alt="art">
+            </div>
+        `).join('');
+    }
+
+    function checkDetective(el, id) {
+        const fb = document.getElementById('feedback');
+        if (id === g2_answer.id) {
+            el.classList.add('correct');
+            fb.innerText = `太棒了！这是 ${g2_answer.artist} 的《${g2_answer.title}》！`;
+            fb.style.color = 'green';
+            document.querySelectorAll('.detective-card').forEach(c => c.onclick = null);
+            document.getElementById('retryBtn2').style.display = 'inline-block';
+        } else {
+            el.classList.add('wrong');
+            fb.innerText = "不对哦，再仔细看看风格？";
+            fb.style.color = 'red';
+            setTimeout(() => el.classList.remove('wrong'), 500);
+        }
+    }
+
+    // --- 通用功能 ---
+    function switchScreen(id) {
+        document.querySelectorAll('.game-screen').forEach(e => e.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        document.getElementById('homeBtn').style.display = 'block';
+    }
+
+    function renderGallery() {
+        const box = document.getElementById('mainGallery');
+        if (collectedArt.length === 0) return;
+        
+        // 关键优化：给画廊图片添加 loading="lazy"，不显示就不下载
+        box.innerHTML = collectedArt.map(art => `
+            <div class="gallery-item" onclick="openModal('${art.url}', '${art.title} - ${art.artist}')">
+                <img src="${art.url}" loading="lazy" alt="${art.title}">
+            </div>
+        `).join('');
+    }
+</script>
+
+</body>
+</html>
